@@ -191,6 +191,14 @@ services:
       # This agent's identifier in the shared data (owner / created_by): agent_01 … agent_10,
       # same number as the MCP_KEY slot on the Supabase side. Appended to SOUL.md at boot.
       - HERMES_AGENT_ID=${HERMES_AGENT_ID:-}
+      # --- Company documents in AnythingLLM (see env.md "AnythingLLM documents") ---
+      # Through anythingllm-mcp (github.com/magnusfroste/anythingllm-mcp), which lets each
+      # agent key search only the workspaces it is given. When URL and KEY are both set, the
+      # boot seed writes mcp_servers.<NAME> with a ${ANYTHINGLLM_MCP_KEY} placeholder and a
+      # SOUL.md rule telling the agent to search there before answering.
+      - ANYTHINGLLM_MCP_URL=${ANYTHINGLLM_MCP_URL:-}
+      - ANYTHINGLLM_MCP_KEY=${ANYTHINGLLM_MCP_KEY:-}
+      - ANYTHINGLLM_MCP_NAME=${ANYTHINGLLM_MCP_NAME:-}
       # Uncomment to enable the OpenAI-compatible API server (requires auth key):
       # - API_SERVER_HOST=0.0.0.0
       # - API_SERVER_KEY=${API_SERVER_KEY}
@@ -563,6 +571,32 @@ services:
             printf -- '- Every write goes through a tool. You have no raw SQL against this store, and you do not need any: the tools attach the change log and take your identity from the gateway, which is what makes the store worth trusting.\n<!-- hermes-easy:agent-id end -->\n' >> "$$S"
           fi
           echo "[hermes-easy] SOUL.md identity -> $$HERMES_AGENT_ID"
+        fi
+        # Company documents held in AnythingLLM, reached through anythingllm-mcp. The server
+        # entry gets the URL as written and the key as a placeholder: ANYTHINGLLM_MCP_KEY ends
+        # in _KEY, so the secrets file above already carries it into sessions. The SOUL.md
+        # block is what makes a NEW agent look there first: with many MCP tools Hermes pools
+        # them as deferred, and a tool the agent was never told about is a tool it does not
+        # reach for. Unset variables remove the block but leave the server entry alone, so an
+        # entry somebody added by hand under the same name is never deleted by a boot.
+        AL_NAME="$${ANYTHINGLLM_MCP_NAME:-anythingllm}"
+        S="$$HOME/SOUL.md"
+        [ -f "$$S" ] && sed -i '/hermes-easy:anythingllm start/,/hermes-easy:anythingllm end/d' "$$S"
+        if [ -n "${ANYTHINGLLM_MCP_URL:-}" ] && [ -n "${ANYTHINGLLM_MCP_KEY:-}" ]; then
+          if ! printf '%s' "$$AL_NAME" | grep -qE '^[A-Za-z0-9_-]+$$'; then
+            echo "[hermes-easy] WARNING: ANYTHINGLLM_MCP_NAME may hold letters, digits, - and _ only. Using anythingllm."
+            AL_NAME=anythingllm
+          fi
+          hermes config set "mcp_servers.$$AL_NAME.url" "$${ANYTHINGLLM_MCP_URL}" --force >/dev/null
+          hermes config set "mcp_servers.$$AL_NAME.headers.Authorization" 'Bearer $${ANYTHINGLLM_MCP_KEY}' --force >/dev/null
+          hermes config set "mcp_servers.$$AL_NAME.enabled" true --force >/dev/null
+          hermes config set "mcp_servers.$$AL_NAME.timeout" 60 --force >/dev/null
+          [ -f "$$S" ] || cp /opt/hermes/docker/SOUL.md "$$S"
+          printf '%s\n' "$$(cat "$$S")" > "$$S.tmp" && mv "$$S.tmp" "$$S"
+          printf -- '\n<!-- hermes-easy:anythingllm start -->\nCompany documents: the MCP server "%s" holds the company'"'"'s documents (AnythingLLM workspaces).\n\n- When a question concerns the company'"'"'s documents, products, procedures, policies or knowledge, run search_knowledge BEFORE you answer, also when you think you know. Search more than once, with different wording, when the first passages do not settle it.\n- list_knowledge_bases shows which collections you may search; name one in search_knowledge to search only there.\n- Answer from the passages and name the source: document title, and the section when there is one.\n- If nothing relevant comes back, say that it does not appear in the documents. Do not fill the gap from general knowledge.\n- Use quotation marks only for wording copied exactly. A summary is yours and goes without them.\n- Answer in the language of the question, also when the document is in another language.\n<!-- hermes-easy:anythingllm end -->\n' "$$AL_NAME" >> "$$S"
+          echo "[hermes-easy] mcp_servers.$$AL_NAME -> $${ANYTHINGLLM_MCP_URL} (company documents, SOUL.md rule written)"
+        elif [ -n "${ANYTHINGLLM_MCP_URL:-}${ANYTHINGLLM_MCP_KEY:-}" ]; then
+          echo "[hermes-easy] WARNING: ANYTHINGLLM_MCP_URL and ANYTHINGLLM_MCP_KEY must both be set; company documents not configured."
         fi
         # The Webapp has no environment variable upstream: it reads the webapp: block of
         # config.yaml when the gateway starts, so the panel variable has to be written there.

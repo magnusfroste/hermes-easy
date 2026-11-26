@@ -327,6 +327,42 @@ Both the MCP block and this one are re-applied on every boot, so edit the env, n
 
 Verify from the dashboard: `/reload-mcp`, then ask the agent to run `list_tables`.
 
+## AnythingLLM documents
+
+Company documents already embedded in AnythingLLM, searched through
+[anythingllm-mcp](https://github.com/magnusfroste/anythingllm-mcp): one key per agent, and per
+key the workspaces it may search. Nothing is copied; AnythingLLM does the embedding as before.
+
+| Variable | Example | Description |
+|----------|---------|-------------|
+| `ANYTHINGLLM_MCP_URL` | `http://anythingllm-mcp:8000/mcp` | The bridge on the easypanel network. The alias comes from the bridge's own compose file, so it is the same on every Easypanel; the `app_<project>_<service>` address Easypanel shows does not exist unless that service has a Domain. |
+| `ANYTHINGLLM_MCP_KEY` | the value after `agent11:` in the bridge's `MCP_KEYS` | Sent as `Authorization: Bearer`. Ends in `_KEY`, so sessions receive it like every other key. |
+| `ANYTHINGLLM_MCP_NAME` | `chat` | Name of the server in this agent. Default `anythingllm`. |
+
+With both URL and KEY set, every boot writes:
+
+```yaml
+mcp_servers:
+  anythingllm:            # or ANYTHINGLLM_MCP_NAME
+    url: http://anythingllm-mcp:8000/mcp
+    headers:
+      Authorization: Bearer ${ANYTHINGLLM_MCP_KEY}
+    enabled: true
+    timeout: 60
+```
+
+and a marked block in `SOUL.md` that tells the agent to run `search_knowledge` before answering
+a question about the company's documents, to cite the source, and to say so when nothing turns
+up. The block is what makes a new agent look there: with many MCP tools Hermes keeps them
+deferred, and a tool the agent was never told about is one it does not reach for.
+
+Which workspaces the agent sees is decided in the bridge (`ACCESS`), not here. Unsetting the
+variables removes the `SOUL.md` block but leaves the server entry, so an entry added by hand under
+the same name survives; remove it with `hermes config unset mcp_servers.<name>`.
+
+Verify: the boot log shows `mcp_servers.<name> -> …`, then ask the agent to run
+`list_knowledge_bases`.
+
 ## Local model (Ollama on host)
 
 Ollama on the host is a custom endpoint, so it takes the named-entry route from
