@@ -365,6 +365,31 @@ the same name survives; remove it with `hermes config unset mcp_servers.<name>`.
 Verify: the boot log shows `mcp_servers.<name> -> …`, then ask the agent to run
 `list_knowledge_bases`.
 
+## Reports
+
+Reports the agent publishes for people to open in a browser, through
+[AgentReports](https://github.com/magnusfroste/agentreports): one key per agent, every publish a
+version, and the start page built by the server, not by the agent.
+
+| Variable | Example | Description |
+|----------|---------|-------------|
+| `REPORTS_MCP_URL` | `https://reports.example.com/mcp` | The site's MCP endpoint. |
+| `REPORTS_MCP_KEY` | the value after `hermes-ana:` in the site's `MCP_KEYS` | Sent as `Authorization: Bearer`. Ends in `_KEY`, so sessions receive it like every other key. |
+| `REPORTS_MCP_NAME` | `rapporter` | Name of the server in this agent. Default `reports`. |
+
+With both set, every boot writes `mcp_servers.reports` (or `REPORTS_MCP_NAME`) the same way as the
+documents above, with `timeout: 120`, and a marked block in `SOUL.md`: publish with
+`publish_report` and hand back the link instead of pasting a long report into the chat, read
+`report_style` first, and mark a report `restricted` only when the person asks for it.
+
+What the agent may see and publish is decided by the site, not here. With two levels
+(`RESTRICTED_GROUP`), a key in `RESTRICTED_KEYS` has the restricted level, and a person's own
+agent in `AGENT_OWNERS` (AgentReports 0.4.0+) has its owner's level in Authentik, so it follows
+whatever the person's admin gives them. Unsetting the variables removes the block and leaves the
+server entry, as above.
+
+Verify: the boot log shows `mcp_servers.<name> -> …`, then ask the agent to run `list_reports`.
+
 ## Local model (Ollama on host)
 
 Ollama on the host is a custom endpoint, so it takes the named-entry route from

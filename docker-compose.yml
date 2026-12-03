@@ -199,6 +199,12 @@ services:
       - ANYTHINGLLM_MCP_URL=${ANYTHINGLLM_MCP_URL:-}
       - ANYTHINGLLM_MCP_KEY=${ANYTHINGLLM_MCP_KEY:-}
       - ANYTHINGLLM_MCP_NAME=${ANYTHINGLLM_MCP_NAME:-}
+      # --- Reports the agent publishes for people (see env.md "Reports") ---
+      # Through AgentReports (github.com/magnusfroste/agentreports). When URL and KEY are both
+      # set, the boot seed writes mcp_servers.<NAME> and a SOUL.md rule on when to publish.
+      - REPORTS_MCP_URL=${REPORTS_MCP_URL:-}
+      - REPORTS_MCP_KEY=${REPORTS_MCP_KEY:-}
+      - REPORTS_MCP_NAME=${REPORTS_MCP_NAME:-}
       # Uncomment to enable the OpenAI-compatible API server (requires auth key):
       # - API_SERVER_HOST=0.0.0.0
       # - API_SERVER_KEY=${API_SERVER_KEY}
@@ -597,6 +603,27 @@ services:
           echo "[hermes-easy] mcp_servers.$$AL_NAME -> $${ANYTHINGLLM_MCP_URL} (company documents, SOUL.md rule written)"
         elif [ -n "${ANYTHINGLLM_MCP_URL:-}${ANYTHINGLLM_MCP_KEY:-}" ]; then
           echo "[hermes-easy] WARNING: ANYTHINGLLM_MCP_URL and ANYTHINGLLM_MCP_KEY must both be set; company documents not configured."
+        fi
+        # Reports for people, published through AgentReports. Same pattern as the documents above:
+        # URL as written, key as a placeholder (REPORTS_MCP_KEY ends in _KEY), and a SOUL.md
+        # block so the agent knows the tool exists and when it is the right answer.
+        RP_NAME="$${REPORTS_MCP_NAME:-reports}"
+        [ -f "$$S" ] && sed -i '/hermes-easy:reports start/,/hermes-easy:reports end/d' "$$S"
+        if [ -n "${REPORTS_MCP_URL:-}" ] && [ -n "${REPORTS_MCP_KEY:-}" ]; then
+          if ! printf '%s' "$$RP_NAME" | grep -qE '^[A-Za-z0-9_-]+$$'; then
+            echo "[hermes-easy] WARNING: REPORTS_MCP_NAME may hold letters, digits, - and _ only. Using reports."
+            RP_NAME=reports
+          fi
+          hermes config set "mcp_servers.$$RP_NAME.url" "$${REPORTS_MCP_URL}" --force >/dev/null
+          hermes config set "mcp_servers.$$RP_NAME.headers.Authorization" 'Bearer $${REPORTS_MCP_KEY}' --force >/dev/null
+          hermes config set "mcp_servers.$$RP_NAME.enabled" true --force >/dev/null
+          hermes config set "mcp_servers.$$RP_NAME.timeout" 120 --force >/dev/null
+          [ -f "$$S" ] || cp /opt/hermes/docker/SOUL.md "$$S"
+          printf '%s\n' "$$(cat "$$S")" > "$$S.tmp" && mv "$$S.tmp" "$$S"
+          printf -- '\n<!-- hermes-easy:reports start -->\nReports: the MCP server "%s" publishes reports that people open on the reports site.\n\n- When someone asks for a report, a summary to share, or an analysis others should read, publish it with publish_report and give them the link it returns. Do not paste a long report into the chat instead.\n- Call report_style once before your first report and follow it. Prefer format=markdown; check_report finds problems before you publish.\n- Publishing again to the same slug adds a version. Use read_report and expected_version when you change an existing report.\n- Set requested_by to the person who asked, when you know who it is.\n- If publish_report offers restricted, set it to true only when the person asks for the report to be seen by the restricted group only (for example management). Never put something confidential in an unrestricted report.\n<!-- hermes-easy:reports end -->\n' "$$RP_NAME" >> "$$S"
+          echo "[hermes-easy] mcp_servers.$$RP_NAME -> $${REPORTS_MCP_URL} (reports, SOUL.md rule written)"
+        elif [ -n "${REPORTS_MCP_URL:-}${REPORTS_MCP_KEY:-}" ]; then
+          echo "[hermes-easy] WARNING: REPORTS_MCP_URL and REPORTS_MCP_KEY must both be set; reports not configured."
         fi
         # The Webapp has no environment variable upstream: it reads the webapp: block of
         # config.yaml when the gateway starts, so the panel variable has to be written there.
