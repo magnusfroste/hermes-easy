@@ -356,7 +356,9 @@ a question about the company's documents, to cite the source, and to say so when
 up. The block is what makes a new agent look there: with many MCP tools Hermes keeps them
 deferred, and a tool the agent was never told about is one it does not reach for.
 
-Which workspaces the agent sees is decided in the bridge (`ACCESS`), not here. Unsetting the
+Which workspaces the agent sees is decided in the bridge, not here: a fixed list per key
+(`ACCESS`), or, for a person's own agent, the workspaces of its owner in Authentik (`OWNERS`,
+anythingllm-mcp 0.2.0+), so the agent follows whatever the person's admin gives them. Unsetting the
 variables removes the `SOUL.md` block but leaves the server entry, so an entry added by hand under
 the same name survives; remove it with `hermes config unset mcp_servers.<name>`.
 
