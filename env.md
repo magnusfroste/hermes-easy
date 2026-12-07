@@ -351,14 +351,13 @@ mcp_servers:
     timeout: 180
 ```
 
-and a marked block in `SOUL.md` that tells the agent to look in the company's documents before
-answering, and what each tool is for: `list_knowledge_bases` and `list_documents` to see what is
-there, `search_knowledge` for the passages themselves, `ask_knowledge_base` for AnythingLLM's own
-answer with sources, to cite the document, and to say so when nothing turns up. The block is what
-makes an agent use them: with many MCP tools Hermes keeps them deferred, and a tool the agent was
-never told about is one it does not reach for. The block names the tools of anythingllm-mcp 0.3.0;
-with an older bridge the agent is told to work with the ones it has. The timeout is 180 seconds
-because `ask_knowledge_base` waits for AnythingLLM's language model to write.
+and a marked block in `SOUL.md` of three lines: that the company's documents are on that server, to
+look there before answering a question about them, and to start with `list_knowledge_bases`. The
+block is a pointer only. With many MCP tools Hermes keeps them deferred and shows the model no
+server instructions, so an agent has to be told once that the documents exist; which tools there
+are and how to work with them is what the server answers on that first call (anythingllm-mcp
+0.3.1+), so this text does not change when the server does. The timeout is 180 seconds because the
+server's answering tool waits for a language model.
 
 Which workspaces the agent sees is decided in the bridge, not here: a fixed list per key
 (`ACCESS`), or, for a person's own agent, the workspaces of its owner in Authentik (`OWNERS`,

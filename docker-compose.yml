@@ -586,12 +586,14 @@ services:
         # reach for. Unset variables remove the block but leave the server entry alone, so an
         # entry somebody added by hand under the same name is never deleted by a boot.
         #
-        # The block names every tool of anythingllm-mcp 0.3.0, not only the search. Measured
-        # 2026-12-07: an agent called the documents "no RAG, no separation of workspaces", and
-        # both existed -- the block had told it about one tool, so one tool was all it used.
-        # A bridge older than 0.3.0, or one with ASK=off, lacks some of them, which is what the
-        # "a tool named here that you do not have" line is for. The timeout is 180 s because
-        # ask_knowledge_base waits for AnythingLLM's language model; a search needs a second.
+        # The block is a pointer and nothing more: that the documents exist, when to look, and
+        # which tool to start with. What the tools are and how to work with them is the
+        # server's to say, in the answer to that first call -- so this file does not have to
+        # change when the server gains a tool, and it does not describe one product's tools in
+        # an image that is used for much else. It did for a day: the block listed every tool,
+        # and was out of date the moment the server changed. Measured 2026-12-07: told about
+        # one tool, an agent used one; told where to start, it used what the server offered.
+        # The timeout is 180 s because the server's answering tool waits for a language model.
         AL_NAME="$${ANYTHINGLLM_MCP_NAME:-anythingllm}"
         S="$$HOME/SOUL.md"
         [ -f "$$S" ] && sed -i '/hermes-easy:anythingllm start/,/hermes-easy:anythingllm end/d' "$$S"
@@ -606,7 +608,7 @@ services:
           hermes config set "mcp_servers.$$AL_NAME.timeout" 180 --force >/dev/null
           [ -f "$$S" ] || cp /opt/hermes/docker/SOUL.md "$$S"
           printf '%s\n' "$$(cat "$$S")" > "$$S.tmp" && mv "$$S.tmp" "$$S"
-          printf -- '\n<!-- hermes-easy:anythingllm start -->\nCompany documents: the MCP server "%s" holds the company'"'"'s documents in AnythingLLM, as separate knowledge bases (workspaces). You have only the ones you were given, and each is searched on its own.\n\n- When a question concerns the company'"'"'s documents, products, procedures, policies or knowledge, look there BEFORE you answer, also when you think you know.\n- list_knowledge_bases shows which knowledge bases you have and how many documents each holds. list_documents shows the documents in one: use it when someone asks what is there, or whether a document exists.\n- search_knowledge returns the passages themselves, listed per knowledge base, best first within each. Use it to quote, to compare or to check a detail, and search more than once, with different wording, when the first passages do not settle it. A score compares passages inside one knowledge base only and does not say that a passage answers the question: read the text.\n- ask_knowledge_base has AnythingLLM write the answer from one knowledge base and name the documents it used -- the same answer a person gets in Chat. Use it for "what do our documents say about ...". It takes longer than a search. If it says the documents do not cover the question, pass that on as it is.\n- A tool named here that you do not have is not offered by this installation; work with the ones you have.\n- Answer from what came back and name the source: document title, and the section when there is one.\n- If nothing relevant comes back, say that it does not appear in the documents. Do not fill the gap from general knowledge.\n- Use quotation marks only for wording copied exactly. A summary is yours and goes without them.\n- Answer in the language of the question, also when the document is in another language.\n<!-- hermes-easy:anythingllm end -->\n' "$$AL_NAME" >> "$$S"
+          printf -- '\n<!-- hermes-easy:anythingllm start -->\nCompany documents: the MCP server "%s" holds the company'"'"'s documents.\n\n- When a question concerns the company'"'"'s documents, products, procedures, policies or knowledge, look there BEFORE you answer, also when you think you know.\n- Start with list_knowledge_bases. It shows what you have and tells you how to work with it; follow what it says.\n<!-- hermes-easy:anythingllm end -->\n' "$$AL_NAME" >> "$$S"
           echo "[hermes-easy] mcp_servers.$$AL_NAME -> $${ANYTHINGLLM_MCP_URL} (company documents, SOUL.md rule written)"
         elif [ -n "${ANYTHINGLLM_MCP_URL:-}${ANYTHINGLLM_MCP_KEY:-}" ]; then
           echo "[hermes-easy] WARNING: ANYTHINGLLM_MCP_URL and ANYTHINGLLM_MCP_KEY must both be set; company documents not configured."
