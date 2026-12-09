@@ -90,6 +90,13 @@ services:
       # The Domain the Webapp (Desktop in a browser tab) is reached at, pointed at port 9120.
       # Set: the seed turns the Webapp on. Empty: off, which is upstream's default.
       - HERMES_EASY_WEBAPP_URL=${HERMES_EASY_WEBAPP_URL:-}
+      # Tab title and icon in the browser (optional, per agent). LABEL alone gives
+      # "<label> · Hermes Agent" and an icon with its number or initials; ICON (an https://
+      # .png/.svg/.ico address the browser can fetch) replaces that icon; COLOR (#0a5c9e)
+      # fixes the generated icon's colour. All empty: upstream's title and icon.
+      - HERMES_EASY_LABEL=${HERMES_EASY_LABEL:-}
+      - HERMES_EASY_ICON=${HERMES_EASY_ICON:-}
+      - HERMES_EASY_COLOR=${HERMES_EASY_COLOR:-}
       # PLAYWRIGHT_BROWSERS_PATH is deliberately NOT listed: the image sets it to where it
       # put Chromium (/opt/hermes/tools on v0.22), and that path has moved before. Until
       # 2026-10 this file defaulted it to /opt/hermes/.playwright, which no longer exists, so
@@ -655,6 +662,59 @@ services:
             echo "[hermes-easy] WARNING: HERMES_EASY_WEBAPP_URL must start with http:// or https://. The Webapp stays off."
             ;;
         esac
+        # Tab title and icon, per agent and optional, so several agents can be told apart in
+        # the browser. Upstream has no setting for either: the dashboard and the Webapp serve
+        # web_dist/index.html, read from disk on every request, and the app never changes the
+        # title itself. So the seed rewrites that file from an untouched copy on every boot:
+        # unset variables give upstream's page back, and an image upgrade (a fresh index.html
+        # in a new container) is simply patched again. The sign-in page is built in Python
+        # and keeps its own title.
+        ( cd /tmp && python3 - <<'PY' ) || echo "[hermes-easy] WARNING: tab title/icon not applied."
+        import hashlib, html, os, re, shutil, urllib.parse
+        path = "/opt/hermes/hermes_cli/web_dist/index.html"
+        orig = path + ".hermes-easy-orig"
+        if os.path.exists(path):
+            if not os.path.exists(orig):
+                shutil.copyfile(path, orig)
+            page = open(orig, encoding="utf-8").read()
+            label = " ".join(os.environ.get("HERMES_EASY_LABEL", "").split())[:60]
+            icon = os.environ.get("HERMES_EASY_ICON", "").strip()
+            color = os.environ.get("HERMES_EASY_COLOR", "").strip()
+            if icon and not re.fullmatch(r"https://[^\s\"'<>]+", icon):
+                print("[hermes-easy] WARNING: HERMES_EASY_ICON must be an https:// address; the icon stays.")
+                icon = ""
+            if color and not re.fullmatch(r"#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?", color):
+                print("[hermes-easy] WARNING: HERMES_EASY_COLOR must look like #0a5c9e; a colour is picked.")
+                color = ""
+            if label:
+                page = re.sub(r"<title>.*?</title>", lambda m: "<title>%s · Hermes Agent</title>" % html.escape(label),
+                              page, count=1, flags=re.S)
+            href = kind = ""
+            if icon:
+                href = icon
+                ext = icon.split("?")[0].rsplit(".", 1)[-1].lower()
+                kind = {"png": "image/png", "svg": "image/svg+xml", "ico": "image/x-icon"}.get(ext, "")
+            elif label:
+                # Initials on a colour of its own: the number when the label has one
+                # ("Hermes 04" -> 04), else the first letters of two words ("Odoo agent" -> OA).
+                words = [w for w in re.split(r"[^0-9A-Za-zÅÄÖåäö]+", label) if w]
+                nums = [w for w in words if w.isdigit()]
+                text = nums[-1][-3:] if nums else "".join(w[0] for w in words[:2]).upper()
+                fill = color or "hsl(%d,55%%,38%%)" % (int(hashlib.sha256(label.encode()).hexdigest(), 16) % 360)
+                size = 34 if len(text) <= 2 else 26
+                svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="%s"/>'
+                       '<text x="32" y="44" font-family="Arial,Helvetica,sans-serif" font-size="%d" font-weight="700" '
+                       'text-anchor="middle" fill="#fff">%s</text></svg>') % (fill, size, html.escape(text))
+                href, kind = "data:image/svg+xml," + urllib.parse.quote(svg), "image/svg+xml"
+            if href:
+                tag = '<link rel="icon"%s href="%s" />' % (' type="%s"' % kind if kind else "", html.escape(href, quote=True))
+                page = re.sub(r'<link rel="icon"[^>]*>', lambda m: tag, page, count=1)
+            open(path + ".tmp", "w", encoding="utf-8").write(page)
+            os.replace(path + ".tmp", path)
+            if label or icon:
+                print("[hermes-easy] tab: %s%s" % ("'%s · Hermes Agent'" % label if label else "upstream title",
+                                                   ", icon " + icon if icon else (", own icon" if label else "")))
+        PY
         # On the image dated 2026.9.24 the gateway and the dashboard are s6-supervised services
         # started by the image's own boot BEFORE this seed runs, and a process hydrates its
         # secret sources once. Restart both so they come up on the config and the secrets file

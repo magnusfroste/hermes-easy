@@ -210,6 +210,21 @@ only offers variables. The Webapp uses the dashboard's sign-in, so the three
 `HERMES_DASHBOARD_BASIC_AUTH_*` variables cover it too, and no Nous account is needed. Upstream's
 Desktop "Web Access" pane is a different route that does use Nous sign-in.
 
+## Tab title and icon (optional, per agent)
+
+| Variable | Description |
+|----------|-------------|
+| `HERMES_EASY_LABEL` | Name in the browser tab: `Hermes 04` gives `Hermes 04 · Hermes Agent`, and an icon with the label's number (`04`), or the first letters of two words (`Odoo agent` → `OA`), on a colour picked from the label. |
+| `HERMES_EASY_ICON` | Your own icon instead: an `https://` address of a `.png`, `.svg` or `.ico` (32×32 or 64×64) that the browser can fetch, e.g. the customer's logo. |
+| `HERMES_EASY_COLOR` | Colour of the generated icon, e.g. `#0a5c9e`. Ignored when `HERMES_EASY_ICON` is set. |
+
+Set only on the agents you want changed; all empty gives upstream's title and icon. Upstream has
+no setting for either, so the seed rewrites the container's copy of `web_dist/index.html` from an
+untouched original on every boot. Hermes itself is not changed: an image update brings a fresh file
+that is simply patched again, and if a future page has no title or icon tag to replace, upstream's
+page is shown. The sign-in page keeps its own title. Browsers cache icons hard: reload with
+Ctrl+Shift+R after a change.
+
 ## Networking
 
 No host port is published. Give the service a **Domain** in Easypanel pointing at
