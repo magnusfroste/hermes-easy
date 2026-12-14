@@ -51,6 +51,13 @@ RUN /opt/hermes/.venv/bin/python3 -m ensurepip --upgrade \
 RUN pdftotext -v 2>&1 | head -1 \
     && /opt/hermes/.venv/bin/python3 -c "import openpyxl; print('openpyxl', openpyxl.__version__)"
 
+# The boot seed (docker-compose.yml) sets the tab title and icon by rewriting
+# web_dist/index.html, and the seed runs as the `hermes` user while the image ships that
+# folder owned by root: the first deploy of the feature failed with Permission denied on
+# every agent. Only the folder (the seed keeps an untouched copy beside the page and swaps
+# the page in with a rename) and the page itself change owner; the assets stay root's.
+RUN chown hermes:hermes /opt/hermes/hermes_cli/web_dist /opt/hermes/hermes_cli/web_dist/index.html
+
 # Nothing else changes: the base image's entrypoint, workdir and environment stand as they
 # are, including its own PLAYWRIGHT_BROWSERS_PATH (/opt/hermes/tools on v0.22). The compose
 # file deliberately does not set that variable, so whatever path the image chooses wins.
