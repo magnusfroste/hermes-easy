@@ -681,6 +681,86 @@ services:
             tail -3 /tmp/cua-install.log 2>/dev/null || true
           fi
         fi
+        # With a screen, screenshots should reach the model itself. Hermes cannot tell whether a
+        # model behind a URL reads images, so it has each picture described in words first: an
+        # extra call, and positions are lost. Measured 2026-12-15 on a vLLM model: 7.5 s and a
+        # button position directly, 13-15 s and no position through the description.
+        # Two settings belong together: supports_vision alone fails every turn with a picture,
+        # because vLLM's /responses refuses the image as Hermes sends it there, while
+        # chat_completions takes it. So the endpoint is shown a two-coloured test picture, as a
+        # tool result like a real screenshot, and the settings are written only when it names
+        # both colours. They are taken back when it no longer does, or when the screen is gone.
+        # An endpoint that does not answer changes nothing, and a setting of your own is kept.
+        VISION_STATE="$$HOME/.hermes-easy-vision"   # "on" while the settings are ours
+        V_OURS="$$(cat "$$VISION_STATE" 2>/dev/null || true)"
+        V_PROVIDER="$$(hermes config get model.provider 2>/dev/null | tail -1 || true)"
+        if ! command -v Xvnc >/dev/null 2>&1; then
+          V_RESULT=no-screen
+        elif [ "$$V_PROVIDER" != "openai-api" ]; then
+          V_RESULT=other-provider
+        elif [ "$$V_OURS" != on ] && { hermes config get model.supports_vision >/dev/null 2>&1 || hermes config get model.api_mode >/dev/null 2>&1; }; then
+          V_RESULT=own-setting
+        else
+          V_MODEL="$$(hermes config get model.default 2>/dev/null | tail -1 || true)"
+          V_URL="$$(hermes config get model.base_url 2>/dev/null | grep '^http' | tail -1 || true)"
+          export V_MODEL V_URL
+          V_RESULT="$$(cd /tmp && python3 - <<'PY' 2>/dev/null || true
+        import base64, json, os, struct, urllib.error, urllib.request, zlib
+        url = (os.environ["V_URL"] or os.environ.get("OPENAI_BASE_URL") or "").rstrip("/")
+        key = os.environ.get("OPENAI_API_KEY") or os.environ.get("PRIVATE_LLM_API_KEY") or ""
+        def chunk(kind, data):
+            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        row = bytes([0]) + bytes([255, 224, 0]) * 64 + bytes([0, 48, 255]) * 64
+        png = (bytes([137, 80, 78, 71, 13, 10, 26, 10])
+               + chunk(b"IHDR", struct.pack(">IIBBBBB", 128, 128, 8, 2, 0, 0, 0))
+               + chunk(b"IDAT", zlib.compress(row * 128)) + chunk(b"IEND", b""))
+        image = "data:image/png;base64," + base64.b64encode(png).decode()
+        body = {"model": os.environ["V_MODEL"], "max_tokens": 2000, "messages": [
+            {"role": "user", "content": "Look at the picture. Answer with the colour of its left half and of its right half, two English words."},
+            {"role": "assistant", "content": "", "tool_calls": [
+                {"id": "call_1", "type": "function", "function": {"name": "look", "arguments": "{}"}}]},
+            {"role": "tool", "tool_call_id": "call_1", "content": [
+                {"type": "text", "text": "picture"}, {"type": "image_url", "image_url": {"url": image}}]}]}
+        headers = {"content-type": "application/json"}
+        if key:
+            headers["authorization"] = "Bearer " + key
+        try:
+            with urllib.request.urlopen(urllib.request.Request(
+                    url + "/chat/completions", json.dumps(body).encode(), headers), timeout=60) as r:
+                said = (json.load(r)["choices"][0]["message"].get("content") or "").lower()
+            print("yes" if "yellow" in said and "blue" in said else "no")
+        except urllib.error.HTTPError as e:
+            # A refused picture is an answer; a bad key, a missing model or a busy server is not.
+            print("no" if e.code in (400, 415, 422) else "unreachable")
+        except Exception:
+            print("unreachable")
+        PY
+        )"
+        fi
+        case "$$V_RESULT" in
+          yes)
+            if echo on > "$$VISION_STATE" \
+               && hermes config set model.api_mode chat_completions --force >/dev/null \
+               && hermes config set model.supports_vision true --force >/dev/null; then
+              echo "[hermes-easy] computer use: the model reads images; screenshots go straight to it"
+            else
+              echo "[hermes-easy] WARNING: computer use: could not write the image settings."
+            fi ;;
+          no|no-screen|other-provider)
+            if [ "$$V_OURS" = on ]; then
+              hermes config unset model.supports_vision >/dev/null 2>&1 || true
+              hermes config unset model.api_mode >/dev/null 2>&1 || true
+              echo off > "$$VISION_STATE" || true
+              echo "[hermes-easy] computer use: image settings taken back ($$V_RESULT)"
+            fi
+            if [ "$$V_RESULT" = no ]; then
+              echo "[hermes-easy] NOTE: computer use: the model did not read a test picture. The agent can use buttons and fields, not what is only visible."
+            fi ;;
+          own-setting)
+            echo "[hermes-easy] computer use: model.supports_vision or model.api_mode is already set, and left alone" ;;
+          *)
+            echo "[hermes-easy] NOTE: computer use: the model did not answer the picture test; image settings unchanged" ;;
+        esac
         # Tab title and icon, per agent and optional, so several agents can be told apart in
         # the browser. Upstream has no setting for either: the dashboard and the Webapp serve
         # web_dist/index.html, read from disk on every request, and the app never changes the
