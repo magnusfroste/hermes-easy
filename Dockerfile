@@ -58,6 +58,16 @@ RUN pdftotext -v 2>&1 | head -1 \
 # the page in with a rename) and the page itself change owner; the assets stay root's.
 RUN chown hermes:hermes /opt/hermes/hermes_cli/web_dist /opt/hermes/hermes_cli/web_dist/index.html
 
+# Only on a base with a screen (HERMES_TAG=latest-desktop and the other -desktop tags):
+# at-spi2-core lets the agent read buttons and fields instead of only looking at a picture
+# of them. Measured 2026-12-15: without it `hermes computer-use doctor` says degraded, with
+# it ok. 6 MB. A base without a screen is left alone.
+RUN if command -v Xvnc >/dev/null; then \
+        apt-get update \
+        && apt-get install -y --no-install-recommends at-spi2-core \
+        && rm -rf /var/lib/apt/lists/*; \
+    fi
+
 # Nothing else changes: the base image's entrypoint, workdir and environment stand as they
 # are, including its own PLAYWRIGHT_BROWSERS_PATH (/opt/hermes/tools on v0.22). The compose
 # file deliberately does not set that variable, so whatever path the image chooses wins.
