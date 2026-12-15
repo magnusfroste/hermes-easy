@@ -225,6 +225,20 @@ that is simply patched again, and if a future page has no title or icon tag to r
 page is shown. The sign-in page keeps its own title. Browsers cache icons hard: reload with
 Ctrl+Shift+R after a change.
 
+## Computer use: a screen for the agent (optional, per agent)
+
+Set `HERMES_TAG=latest-desktop` and Deploy (a restart is not enough: the tag is read when the
+image is built). That is upstream's own image with a small desktop in it; a pinned version has
+one too, such as `v1.0.4-desktop`. The boot script then installs the driver that clicks and
+types, once, on the data volume, and lets the screen start when the agent needs it. The log says
+`[hermes-easy] computer use: ...`. Watch the screen, or take over for a login, in the Screen pane.
+
+- The agent drives a screen of its own inside the container, not the server's or yours. What you
+  sign in to on that screen, the agent can use afterwards.
+- The model must read images to use screenshots well.
+- A screen needs 1.5 GB of free memory to start, and stops after 30 minutes unused.
+- Upstream calls Linux support alpha. Empty `HERMES_TAG` and Deploy to go back.
+
 ## Networking
 
 No host port is published. Give the service a **Domain** in Easypanel pointing at

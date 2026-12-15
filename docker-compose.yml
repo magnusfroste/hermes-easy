@@ -662,6 +662,25 @@ services:
             echo "[hermes-easy] WARNING: HERMES_EASY_WEBAPP_URL must start with http:// or https://. The Webapp stays off."
             ;;
         esac
+        # Computer use: an image with a screen (HERMES_TAG=latest-desktop) still lacks the driver
+        # that clicks and types. Hermes installs it without root into $$HOME/tools, on the data
+        # volume, so it is fetched once, and again when a new Hermes wants another version. The
+        # first time, the screen is also set to start when the agent needs it; after that the
+        # setting belongs to the Screen pane. Never worth a failed boot: no network, no driver.
+        if command -v Xvnc >/dev/null 2>&1; then
+          if hermes computer-use status 2>/dev/null | grep -q 'contract ready'; then
+            echo "[hermes-easy] computer use: screen and driver ready"
+          elif timeout 180 hermes computer-use install >/tmp/cua-install.log 2>&1 \
+               && hermes computer-use status 2>/dev/null | grep -q 'contract ready'; then
+            if [ ! -e "$$HOME/.hermes-easy-screen" ]; then
+              hermes config set bot_desktop.auto_start true --force >/dev/null && touch "$$HOME/.hermes-easy-screen" || true
+            fi
+            echo "[hermes-easy] computer use: driver installed, screen ready"
+          else
+            echo "[hermes-easy] WARNING: computer use: the driver was not installed; the agent runs without it. Last lines:"
+            tail -3 /tmp/cua-install.log 2>/dev/null || true
+          fi
+        fi
         # Tab title and icon, per agent and optional, so several agents can be told apart in
         # the browser. Upstream has no setting for either: the dashboard and the Webapp serve
         # web_dist/index.html, read from disk on every request, and the app never changes the
