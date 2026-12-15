@@ -61,11 +61,15 @@ RUN chown hermes:hermes /opt/hermes/hermes_cli/web_dist /opt/hermes/hermes_cli/w
 # Only on a base with a screen (HERMES_TAG=latest-desktop and the other -desktop tags):
 # at-spi2-core lets the agent read buttons and fields instead of only looking at a picture
 # of them. Measured 2026-12-15: without it `hermes computer-use doctor` says degraded, with
-# it ok. 6 MB. A base without a screen is left alone.
+# it ok. 6 MB. chromium-screen-env.sh makes a browser the agent starts itself reachable the
+# same way; the file says why. A base without a screen is left alone.
+COPY chromium-screen-env.sh /usr/local/share/hermes-easy/chromium-screen-env.sh
 RUN if command -v Xvnc >/dev/null; then \
         apt-get update \
         && apt-get install -y --no-install-recommends at-spi2-core \
-        && rm -rf /var/lib/apt/lists/*; \
+        && rm -rf /var/lib/apt/lists/* \
+        && mkdir -p /etc/chromium.d \
+        && cp /usr/local/share/hermes-easy/chromium-screen-env.sh /etc/chromium.d/hermes-easy-screen; \
     fi
 
 # Nothing else changes: the base image's entrypoint, workdir and environment stand as they
