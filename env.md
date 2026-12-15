@@ -236,8 +236,9 @@ types, once, on the data volume, and lets the screen start when the agent needs 
 - The agent drives a screen of its own inside the container, not the server's or yours. What you
   sign in to on that screen, the agent can use afterwards.
 - The model must read images to use screenshots well. With `HERMES_EASY_PROVIDER=openai-api` the
-  boot script shows your endpoint a small test picture. If the model reads it, screenshots go
-  straight to it: `model.supports_vision` is turned on, and the agent talks to the endpoint over
+  boot script shows your endpoint a small test picture. If the model reads it, and the server
+  takes 110 pictures in one request (vLLM: `--limit-mm-per-prompt '{"image": 128}'`; Hermes keeps
+  up to 100 screenshots in a conversation), screenshots go straight to it: `model.supports_vision` is turned on, and the agent talks to the endpoint over
   `/chat/completions` (`model.api_mode`) instead of `/responses`, for everything it does. Set
   either one yourself and both are left alone. With other providers Hermes decides as usual.
 - A screen needs 1.5 GB of free memory to start, and stops after 30 minutes unused.

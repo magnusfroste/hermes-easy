@@ -691,6 +691,9 @@ services:
         # tool result like a real screenshot, and the settings are written only when it names
         # both colours. They are taken back when it no longer does, or when the screen is gone.
         # An endpoint that does not answer changes nothing, and a setting of your own is kept.
+        # The picture is then sent 110 times in one request: Hermes keeps up to 100 screenshots
+        # in a conversation and has no setting for fewer, so a vLLM started with a limit of 4
+        # passed the single picture and failed the agent at its fifth screenshot (2026-12-15).
         VISION_STATE="$$HOME/.hermes-easy-vision"   # "on" while the settings are ours
         V_OURS="$$(cat "$$VISION_STATE" 2>/dev/null || true)"
         V_PROVIDER="$$(hermes config get model.provider 2>/dev/null | tail -1 || true)"
@@ -715,23 +718,31 @@ services:
                + chunk(b"IHDR", struct.pack(">IIBBBBB", 128, 128, 8, 2, 0, 0, 0))
                + chunk(b"IDAT", zlib.compress(row * 128)) + chunk(b"IEND", b""))
         image = "data:image/png;base64," + base64.b64encode(png).decode()
-        body = {"model": os.environ["V_MODEL"], "max_tokens": 2000, "messages": [
-            {"role": "user", "content": "Look at the picture. Answer with the colour of its left half and of its right half, two English words."},
-            {"role": "assistant", "content": "", "tool_calls": [
-                {"id": "call_1", "type": "function", "function": {"name": "look", "arguments": "{}"}}]},
-            {"role": "tool", "tool_call_id": "call_1", "content": [
-                {"type": "text", "text": "picture"}, {"type": "image_url", "image_url": {"url": image}}]}]}
+        def ask(pictures, max_tokens):
+            body = {"model": os.environ["V_MODEL"], "max_tokens": max_tokens, "messages": [
+                {"role": "user", "content": "Look at the picture. Answer with the colour of its left half and of its right half, two English words."},
+                {"role": "assistant", "content": "", "tool_calls": [
+                    {"id": "call_1", "type": "function", "function": {"name": "look", "arguments": "{}"}}]},
+                {"role": "tool", "tool_call_id": "call_1", "content": [{"type": "text", "text": "picture"}]
+                    + [{"type": "image_url", "image_url": {"url": image}}] * pictures}]}
+            with urllib.request.urlopen(urllib.request.Request(
+                    url + "/chat/completions", json.dumps(body).encode(), headers), timeout=60) as r:
+                return (json.load(r)["choices"][0]["message"].get("content") or "").lower()
         headers = {"content-type": "application/json"}
         if key:
             headers["authorization"] = "Bearer " + key
+        refused = "no"
         try:
-            with urllib.request.urlopen(urllib.request.Request(
-                    url + "/chat/completions", json.dumps(body).encode(), headers), timeout=60) as r:
-                said = (json.load(r)["choices"][0]["message"].get("content") or "").lower()
-            print("yes" if "yellow" in said and "blue" in said else "no")
+            said = ask(1, 2000)
+            if "yellow" in said and "blue" in said:
+                refused = "few-images"
+                ask(110, 1)
+                print("yes")
+            else:
+                print("no")
         except urllib.error.HTTPError as e:
             # A refused picture is an answer; a bad key, a missing model or a busy server is not.
-            print("no" if e.code in (400, 415, 422) else "unreachable")
+            print(refused if e.code in (400, 413, 415, 422) else "unreachable")
         except Exception:
             print("unreachable")
         PY
@@ -746,7 +757,7 @@ services:
             else
               echo "[hermes-easy] WARNING: computer use: could not write the image settings."
             fi ;;
-          no|no-screen|other-provider)
+          no|few-images|no-screen|other-provider)
             if [ "$$V_OURS" = on ]; then
               hermes config unset model.supports_vision >/dev/null 2>&1 || true
               hermes config unset model.api_mode >/dev/null 2>&1 || true
@@ -755,6 +766,8 @@ services:
             fi
             if [ "$$V_RESULT" = no ]; then
               echo "[hermes-easy] NOTE: computer use: the model did not read a test picture. The agent can use buttons and fields, not what is only visible."
+            elif [ "$$V_RESULT" = few-images ]; then
+              echo "[hermes-easy] NOTE: computer use: the model reads images, but the server takes too few per request, so screenshots are described in words first. On vLLM, start it with --limit-mm-per-prompt '{\"image\": 128}' and redeploy this agent."
             fi ;;
           own-setting)
             echo "[hermes-easy] computer use: model.supports_vision or model.api_mode is already set, and left alone" ;;
