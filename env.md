@@ -10,6 +10,7 @@ Set these in Easypanel under the service's **Environment** tab. Values in `docke
 | `OPENAI_API_KEY` | `sk-...` or `dummy` | API key (must be set even if the endpoint doesn't require auth) |
 | `HERMES_EASY_MODEL` | `openai-api/gpt-5.6-luna` | `provider/model`: the prefix is an id from `HERMES_PROVIDERS` or a catalogue slug, and the seed splits it. A bare name works with `HERMES_EASY_PROVIDER` beside it. Written into `config.yaml` by the boot seed. |
 | `HERMES_EASY_PROVIDER` | *(empty)* | Only for the bare-name spelling of `HERMES_EASY_MODEL`. With it set, a `/` in the model is part of the model id (a Hub path such as `unsloth/…`, or a served name such as `garageai/auto`). |
+| `HERMES_EASY_CONTEXT_LENGTH` | *(empty)* | The model's context window in tokens, written to `model.context_length`. Set it when the endpoint does not report one (a router such as `garageai/auto`): Hermes otherwise assumes 256,000 and compresses too late for a smaller model, so a long session fails instead of being summarised. Empty = Hermes detects it. |
 | `HERMES_MODEL_BASE_URL` | *(empty)* | Only for an endpoint the catalogue does not know. Empty makes the seed **remove** `model.base_url`. |
 
 **Why `HERMES_EASY_*` and not `HERMES_MODEL`.** `HERMES_MODEL` is Hermes' own variable: the

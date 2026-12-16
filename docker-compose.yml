@@ -127,6 +127,11 @@ services:
       # model.base_url so the image's openrouter.ai default cannot linger and contradict
       # the provider. Set it only for an endpoint the catalogue does not know.
       - HERMES_MODEL_BASE_URL=${HERMES_MODEL_BASE_URL:-}
+      # The model's context window in tokens, written to model.context_length. Set it for
+      # an endpoint whose /models does not report one -- a router such as garageai/auto --
+      # or Hermes falls back to 256,000 and compresses too late for a smaller model: the
+      # call past the real window fails instead of being summarised. Empty = Hermes detects.
+      - HERMES_EASY_CONTEXT_LENGTH=${HERMES_EASY_CONTEXT_LENGTH:-}
       # --- Endpoints you host yourself, as providers of their own ---
       # id|Display Name|base_url|KEY_ENV_VAR[|api_mode], several separated by ';'.
       #   HERMES_PROVIDERS=house|House endpoint|https://your-endpoint/v1|PRIVATE_LLM_API_KEY
@@ -404,6 +409,16 @@ services:
             hermes config unset model.base_url >/dev/null 2>&1 || true
           fi
           echo "[hermes-easy] model -> $${M_MODEL:-(unchanged)} via provider $${M_PROVIDER:-(unchanged)}"
+          # Unset when the panel variable is empty, so removing it hands detection back to Hermes.
+          case "${HERMES_EASY_CONTEXT_LENGTH:-}" in
+            "")
+              hermes config unset model.context_length >/dev/null 2>&1 || true ;;
+            *[!0-9]*)
+              echo "[hermes-easy] WARNING: HERMES_EASY_CONTEXT_LENGTH must be a whole number of tokens (e.g. 131072). Ignored." ;;
+            *)
+              hermes config set model.context_length "$$HERMES_EASY_CONTEXT_LENGTH" --force >/dev/null
+              echo "[hermes-easy] context window -> $$HERMES_EASY_CONTEXT_LENGTH tokens" ;;
+          esac
 
           # Ask the endpoint whether it actually serves that name.
           #
