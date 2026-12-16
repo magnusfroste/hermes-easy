@@ -641,6 +641,16 @@ services:
         elif [ -n "${REPORTS_MCP_URL:-}${REPORTS_MCP_KEY:-}" ]; then
           echo "[hermes-easy] WARNING: REPORTS_MCP_URL and REPORTS_MCP_KEY must both be set; reports not configured."
         fi
+        # Finished files. Hermes tells the agent about one folder, cache/scratch, and deletes
+        # what has been idle there for 24 hours. With no other folder named, a finished report
+        # lands there too and is gone a day later, though it sits on the volume. So name one
+        # that nothing cleans. A default, not a lock: a person who names another place gets it.
+        mkdir -p "$$HOME/rapporter" || echo "[hermes-easy] WARNING: could not create $$HOME/rapporter"
+        [ -f "$$S" ] || cp /opt/hermes/docker/SOUL.md "$$S"
+        sed -i '/hermes-easy:files start/,/hermes-easy:files end/d' "$$S"
+        printf '%s\n' "$$(cat "$$S")" > "$$S.tmp" && mv "$$S.tmp" "$$S"
+        printf -- '\n<!-- hermes-easy:files start -->\nFiles you make for a person: save the finished file in %s/rapporter, unless they name another place.\n\n- That folder is kept, also when your container is replaced. The scratch directory is not: what lies idle there for 24 hours is deleted, so use it for temporary files only.\n- Give the full path of the saved file in your answer.\n- Use a name that says what the file is, and do not overwrite an existing file unless you were asked to change it.\n<!-- hermes-easy:files end -->\n' "$$HOME" >> "$$S"
+        echo "[hermes-easy] finished files -> $$HOME/rapporter (SOUL.md rule written)"
         # The Webapp has no environment variable upstream: it reads the webapp: block of
         # config.yaml when the gateway starts, so the panel variable has to be written there.
         # The wildcard bind is what lets Traefik reach it from outside the container, and it
