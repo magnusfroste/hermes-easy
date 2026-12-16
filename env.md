@@ -242,6 +242,8 @@ types, once, on the data volume, and lets the screen start when the agent needs 
   `/chat/completions` (`model.api_mode`) instead of `/responses`, for everything it does. Set
   either one yourself and both are left alone. With other providers Hermes decides as usual.
 - A screen needs 1.5 GB of free memory to start, and stops after 30 minutes unused.
+- Chromium locks its profile to the container it runs in. The boot script removes such a lock when
+  it names a container that is gone, so a saved login still opens after a Deploy.
 - Upstream calls Linux support alpha. Empty `HERMES_TAG` and Deploy to go back.
 
 ## Networking
