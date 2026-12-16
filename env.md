@@ -284,6 +284,11 @@ All state lives in the named volume mounted at `/opt/data`: `config.yaml`, `SOUL
 memories, skills, cron, and the packages the agent installs itself. A Redeploy keeps it. Durable
 *system* packages (apt) do not survive a redeploy; those belong in the Dockerfile.
 
+One folder on the volume is not kept: Hermes deletes what has been idle for 24 hours in
+`/opt/data/cache/scratch`, its folder for temporary files. The boot seed therefore creates
+`/opt/data/rapporter` and writes a marked block in `SOUL.md` telling the agent to save finished
+files there. Nothing cleans that folder. The block is rewritten at every boot.
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `NPM_CONFIG_PREFIX` | `/opt/data/.local` | Where the agent's own `npm install -g` lands: on the volume, on PATH. |
