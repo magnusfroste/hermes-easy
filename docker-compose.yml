@@ -651,6 +651,25 @@ services:
         printf '%s\n' "$$(cat "$$S")" > "$$S.tmp" && mv "$$S.tmp" "$$S"
         printf -- '\n<!-- hermes-easy:files start -->\nFiles you make for a person: save the finished file in %s/rapporter, unless they name another place.\n\n- That folder is kept, also when your container is replaced. The scratch directory is not: what lies idle there for 24 hours is deleted, so use it for temporary files only.\n- Give the full path of the saved file in your answer.\n- Use a name that says what the file is, and do not overwrite an existing file unless you were asked to change it.\n<!-- hermes-easy:files end -->\n' "$$HOME" >> "$$S"
         echo "[hermes-easy] finished files -> $$HOME/rapporter (SOUL.md rule written)"
+        # Browser profiles left locked. Chromium marks a profile in use with a link named
+        # SingletonLock that points at <host>-<pid>. The profile is on the volume and a Deploy
+        # replaces the container, so the link names a host that no longer exists, and Chromium
+        # refuses to start: "in use by another Chromium process on another computer". Remove the
+        # three links when the lock names another host. One that names this container is left
+        # alone: Chromium sees for itself whether that process still runs.
+        find "$$HOME" -xdev -type l -name SingletonLock 2>/dev/null | while IFS= read -r LOCK; do
+          LOCK_TO="$$(readlink "$$LOCK" || true)"
+          LOCK_DIR="$$(dirname "$$LOCK")"
+          case "$$LOCK_TO" in
+            "$$(hostname)"-*) ;;
+            *-[0-9]*)
+              if find "$$LOCK_DIR" -maxdepth 1 -type l \( -name SingletonLock -o -name SingletonSocket -o -name SingletonCookie \) -delete; then
+                echo "[hermes-easy] browser profile unlocked after a container change: $$LOCK_DIR"
+              else
+                echo "[hermes-easy] WARNING: could not unlock the browser profile $$LOCK_DIR"
+              fi ;;
+          esac
+        done || true
         # The Webapp has no environment variable upstream: it reads the webapp: block of
         # config.yaml when the gateway starts, so the panel variable has to be written there.
         # The wildcard bind is what lets Traefik reach it from outside the container, and it
