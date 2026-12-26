@@ -19,6 +19,8 @@ In your Easypanel project: **Create Service → Docker Compose** and point it to
 
 Enter `https://github.com/magnusfroste/hermes-easy` as the source. Easypanel will pick up `docker-compose.yml` automatically.
 
+Creating agents through Easypanel's API instead, with a Cloudflare tunnel rule and no Domain? Use `docker-compose.easypanel.yml` as the compose file. It is the same agent, reachable as `<project>_<service>` on Easypanel's network, without a Docker network of its own. Set `HERMES_EASY_DATA_SUFFIX` to something new for each agent, so that an agent with a reused name never opens an earlier agent's files.
+
 ### 3. Set your environment variables
 
 Under the service's **Environment** tab, set at minimum a model provider, the dashboard

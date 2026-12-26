@@ -1,0 +1,25 @@
+# The agent on Easypanel's own network only: for agents that something creates through Easypanel's API,
+# without a Domain. Choose this file as the Compose file in the service's source settings. Everything about the
+# agent itself is in docker-compose.yml.
+#
+# - The alias is the name Easypanel uses when it makes a Cloudflare tunnel rule for a service:
+#   http://<project>_<service>:<port>.
+# - The agent gets no network of its own, so many agents do not use up Docker's address pools.
+services:
+  dashboard:
+    extends:
+      file: docker-compose.yml
+      service: dashboard
+    networks:
+      easypanel:
+        aliases: ["${COMPOSE_PROJECT_NAME}"]
+
+volumes:
+  data:
+    # Easypanel keeps the volume when a service is destroyed. A suffix that is new for every agent keeps a new
+    # agent with an old name from opening the files of the one before it.
+    name: "${COMPOSE_PROJECT_NAME}_data${HERMES_EASY_DATA_SUFFIX:-}"
+
+networks:
+  easypanel:
+    external: true
