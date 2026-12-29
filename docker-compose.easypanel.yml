@@ -10,6 +10,14 @@ services:
     extends:
       file: docker-compose.yml
       service: dashboard
+    # Many agents share the server, so each gets a ceiling. Measured: 0.9 GB and 120 processes at most in a week of
+    # ordinary use without the browser. Raise it for one agent with the variable in its Environment panel.
+    mem_limit: ${HERMES_EASY_MEMORY:-4g}
+    memswap_limit: ${HERMES_EASY_MEMORY:-4g}
+    cpus: ${HERMES_EASY_CPUS:-4}
+    pids_limit: ${HERMES_EASY_PIDS:-1024}
+    environment:
+      - HERMES_EASY_SUBAGENTS=${HERMES_EASY_SUBAGENTS:-3}   # three and the agent itself: four requests at a time
     networks:
       easypanel:
         aliases: ["${COMPOSE_PROJECT_NAME}"]

@@ -34,6 +34,13 @@ services:
     # renderer memory: a page heavier than that crashes the tab ("Aw, Snap" / target
     # closed) rather than failing with a message about memory.
     shm_size: 1gb
+    # Ceilings for one agent, so that a runaway script or browser cannot take the whole server down. 0 = none, which
+    # is the default here; docker-compose.easypanel.yml sets real ones. The 1 GB above counts towards the memory.
+    # At the memory ceiling the kernel ends a process inside the container, not on the host.
+    mem_limit: ${HERMES_EASY_MEMORY:-0}
+    memswap_limit: ${HERMES_EASY_MEMORY:-0}
+    cpus: ${HERMES_EASY_CPUS:-0}
+    pids_limit: ${HERMES_EASY_PIDS:--1}
     # /api/health is open without a login and answers {"ok":true,...} once the dashboard is
     # up. It checks the dashboard process only, not the gateway or the model endpoint. The
     # start period covers the boot seed and the s6 restarts it triggers.
@@ -90,6 +97,9 @@ services:
       # The Domain the Webapp (Desktop in a browser tab) is reached at, pointed at port 9120.
       # Set: the seed turns the Webapp on. Empty: off, which is upstream's default.
       - HERMES_EASY_WEBAPP_URL=${HERMES_EASY_WEBAPP_URL:-}
+      # How many subagents may work at the same time (delegation.max_concurrent_children; upstream's default is 10).
+      # Set it when the model endpoint limits how many requests one key may have open. Empty: the seed leaves it alone.
+      - HERMES_EASY_SUBAGENTS=${HERMES_EASY_SUBAGENTS:-}
       # Tab title and icon in the browser (optional, per agent). LABEL alone gives
       # "<label> · Hermes Agent" and an icon with its number or initials; ICON (an https://
       # .png/.svg/.ico address the browser can fetch) replaces that icon; COLOR (#0a5c9e)
@@ -689,6 +699,14 @@ services:
           *)
             hermes config set webapp.enabled false --force >/dev/null
             echo "[hermes-easy] WARNING: HERMES_EASY_WEBAPP_URL must start with http:// or https://. The Webapp stays off."
+            ;;
+        esac
+        case "$${HERMES_EASY_SUBAGENTS:-}" in
+          "") ;;
+          *[!0-9]*|0*) echo "[hermes-easy] WARNING: HERMES_EASY_SUBAGENTS must be a whole number from 1; the setting stays." ;;
+          *)
+            hermes config set delegation.max_concurrent_children "$$HERMES_EASY_SUBAGENTS" --force >/dev/null
+            echo "[hermes-easy] At most $$HERMES_EASY_SUBAGENTS subagents at the same time."
             ;;
         esac
         # Computer use: an image with a screen (HERMES_TAG=latest-desktop) still lacks the driver

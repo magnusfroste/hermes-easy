@@ -199,6 +199,19 @@ The container has a healthcheck against `http://127.0.0.1:9119/api/health`, whic
 login and answers `{"ok":true,...}`. It says the dashboard is up, not that the gateway or the
 model endpoint is.
 
+## Ceilings for one agent
+
+So that one runaway script, browser or loop cannot take the server, or the model, from everyone else.
+
+| Variable | `docker-compose.yml` | `docker-compose.easypanel.yml` | Description |
+|----------|------|------|-------------|
+| `HERMES_EASY_MEMORY` | none | `4g` | Memory, without swap. The 1 GB of `/dev/shm` counts towards it. At the ceiling the kernel ends a process inside the container, never on the host |
+| `HERMES_EASY_CPUS` | none | `4` | Processor cores |
+| `HERMES_EASY_PIDS` | none | `1024` | Processes and threads |
+| `HERMES_EASY_SUBAGENTS` | *(empty)* | `3` | Subagents working at the same time, written to `delegation.max_concurrent_children` at boot. Upstream's default is 10. Empty: the seed leaves the setting alone. Keep it below the number of requests the endpoint lets one key have open |
+
+Measured in a week of ordinary use without the browser: 0.9 GB and 120 processes at most.
+
 ## Webapp (Desktop in a browser tab)
 
 | Variable | Description |
