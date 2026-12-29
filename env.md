@@ -447,6 +447,28 @@ server entry, as above.
 
 Verify: the boot log shows `mcp_servers.<name> -> …`, then ask the agent to run `list_reports`.
 
+## Other systems
+
+Any other system that has an MCP server over HTTP and a key per user or agent, for example an ERP.
+
+| Variable | Example | Description |
+|----------|---------|-------------|
+| `HERMES_MCP_SERVERS` | `erp\|https://erp.example.com/mcp\|ERP_MCP_KEY` | One record per system: `name\|url\|KEY_ENV_VAR[\|Header-Name]`, separated by `;`. |
+| `ERP_MCP_KEY` | the key from that system | The variable named in the record. Must end in `_KEY`, `_TOKEN` or `_SECRET`, so sessions receive it. |
+
+The key is sent as `Authorization: Bearer <key>`. With a header name as the fourth field it is sent
+as it is in that header instead, for example `erp|https://erp.example.com/mcp|ERP_MCP_KEY|X-Api-Key`.
+
+Every boot writes `mcp_servers.<name>` with a placeholder for the key, and a marked block in
+`SOUL.md` that names the systems and tells the agent to ask before it changes anything there. That
+block is guidance, not a lock: what the agent can do is decided by the key, so give it a key with no
+more rights than it needs.
+
+Taking a record away, or emptying its key, removes the server and the block at the next boot. The
+names `skillhub`, `supabase` and those of the documents and reports servers above are taken.
+
+Verify: the boot log shows `mcp_servers.<name> -> …`.
+
 ## Local model (Ollama on host)
 
 Ollama on the host is a custom endpoint, so it takes the named-entry route from
